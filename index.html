@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Language Flashcards</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --mandarin: #C0392B;
+    --mandarin-light: #FDECEA;
+    --afrikaans: #1A5FA8;
+    --afrikaans-light: #E8F1FB;
+    --japanese: #0F7A5A;
+    --japanese-light: #E4F5EE;
+    --bg: #F5F2EC;
+    --surface: #FFFFFF;
+    --text: #1A1815;
+    --muted: #7A746A;
+    --border: rgba(0,0,0,0.08);
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  /* Background texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(circle at 20% 20%, rgba(192,57,43,0.04) 0%, transparent 50%),
+                      radial-gradient(circle at 80% 80%, rgba(26,95,168,0.04) 0%, transparent 50%),
+                      radial-gradient(circle at 50% 50%, rgba(15,122,90,0.03) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; max-width: 680px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  /* Header */
+  header { text-align: center; margin-bottom: 2.5rem; }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2rem, 5vw, 2.8rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin-bottom: 0.5rem;
+  }
+  header p { font-size: 0.9rem; color: var(--muted); font-weight: 300; }
+
+  /* Language tabs */
+  .tabs { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 2rem; }
+  .tab {
+    padding: 8px 20px;
+    border-radius: 100px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--muted);
+    transition: all 0.2s ease;
+    letter-spacing: 0.01em;
+  }
+  .tab:hover { border-color: rgba(0,0,0,0.2); color: var(--text); }
+  .tab.active[data-lang="all"] { background: var(--text); color: #fff; border-color: var(--text); }
+  .tab.active[data-lang="mandarin"] { background: var(--mandarin); color: #fff; border-color: var(--mandarin); }
+  .tab.active[data-lang="afrikaans"] { background: var(--afrikaans); color: #fff; border-color: var(--afrikaans); }
+  .tab.active[data-lang="japanese"] { background: var(--japanese); color: #fff; border-color: var(--japanese); }
+
+  /* Progress */
+  .progress-row { display: flex; align-items: center; gap: 12px; margin-bottom: 1.5rem; }
+  .progress-text { font-size: 0.8rem; color: var(--muted); white-space: nowrap; min-width: 70px; }
+  .progress-bar { flex: 1; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 2px; background: var(--text); transition: width 0.3s ease; }
+  .progress-text.right { text-align: right; }
+
+  /* Card scene */
+  .scene { perspective: 1000px; width: 100%; height: 280px; cursor: pointer; margin-bottom: 1.5rem; }
+  .card { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 0.55s cubic-bezier(0.4, 0, 0.2, 1); }
+  .card.flipped { transform: rotateY(180deg); }
+
+  .face {
+    position: absolute; inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: 20px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 2rem 2.5rem;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    box-shadow: 0 4px 24px rgba(0,0,0,0.06), 0 1px 4px rgba(0,0,0,0.04);
+    transition: box-shadow 0.2s;
+    text-align: center;
+  }
+  .scene:hover .face { box-shadow: 0 8px 40px rgba(0,0,0,0.1), 0 2px 8px rgba(0,0,0,0.06); }
+  .face.back { transform: rotateY(180deg); }
+
+  /* Front face — English */
+  .face-label {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    padding: 4px 14px;
+    border-radius: 100px;
+  }
+  .english-text {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.3rem, 3vw, 1.7rem);
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--text);
+    margin-bottom: 0.75rem;
+  }
+  .category-pill {
+    font-size: 0.72rem;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 3px 12px;
+    border-radius: 100px;
+    margin-top: 0.5rem;
+  }
+
+  /* Back face — Phrase */
+  .native-text {
+    font-size: clamp(1.25rem, 3vw, 1.6rem);
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--text);
+    margin-bottom: 1rem;
+  }
+  .phonetic-label { font-size: 0.68rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.4rem; }
+  .phonetic-text { font-size: 1rem; color: var(--muted); font-style: italic; line-height: 1.4; }
+
+  /* Hint */
+  .hint { text-align: center; font-size: 0.78rem; color: var(--muted); margin-bottom: 1.5rem; }
+
+  /* Navigation */
+  .nav { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+  .nav-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 10px 24px;
+    border-radius: 100px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .nav-btn:hover { border-color: rgba(0,0,0,0.25); background: #f8f8f8; }
+  .nav-btn.primary { background: var(--text); color: #fff; border-color: var(--text); }
+  .nav-btn.primary:hover { opacity: 0.85; }
+  .shuffle-btn {
+    padding: 10px 18px;
+    border-radius: 100px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .shuffle-btn:hover { color: var(--text); border-color: rgba(0,0,0,0.2); }
+
+  /* Decorative dots */
+  .dots { display: flex; gap: 6px; justify-content: center; margin-top: 1.5rem; flex-wrap: wrap; max-width: 300px; margin-left: auto; margin-right: auto; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); transition: all 0.2s; flex-shrink: 0; }
+  .dot.active { width: 18px; border-radius: 3px; }
+
+  /* Accent colors for badges */
+  .badge-mandarin { background: var(--mandarin-light); color: var(--mandarin); }
+  .badge-afrikaans { background: var(--afrikaans-light); color: var(--afrikaans); }
+  .badge-japanese { background: var(--japanese-light); color: var(--japanese); }
+  .dot-mandarin.active { background: var(--mandarin); }
+  .dot-afrikaans.active { background: var(--afrikaans); }
+  .dot-japanese.active { background: var(--japanese); }
+  .dot-all.active { background: var(--text); }
+  .fill-mandarin { background: var(--mandarin); }
+  .fill-afrikaans { background: var(--afrikaans); }
+  .fill-japanese { background: var(--japanese); }
+  .fill-all { background: var(--text); }
+
+  @media (max-width: 480px) {
+    .face { padding: 1.5rem; }
+    .scene { height: 260px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Language<br>Flashcards</h1>
+    <p>Mandarin &nbsp;·&nbsp; Afrikaans &nbsp;·&nbsp; Japanese</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-lang="all" onclick="filterLang('all')">All &nbsp;(60)</button>
+    <button class="tab" data-lang="mandarin" onclick="filterLang('mandarin')">Mandarin &nbsp;(20)</button>
+    <button class="tab" data-lang="afrikaans" onclick="filterLang('afrikaans')">Afrikaans &nbsp;(20)</button>
+    <button class="tab" data-lang="japanese" onclick="filterLang('japanese')">Japanese &nbsp;(20)</button>
+  </div>
+
+  <div class="progress-row">
+    <span class="progress-text" id="prog-left">1 of 60</span>
+    <div class="progress-bar"><div class="progress-fill fill-all" id="prog-fill" style="width:1.7%"></div></div>
+    <span class="progress-text right" id="prog-right">0%</span>
+  </div>
+
+  <div class="scene" onclick="flipCard()">
+    <div class="card" id="flashcard">
+      <div class="face front">
+        <div class="face-label badge-mandarin" id="front-badge">Mandarin</div>
+        <div class="english-text" id="front-english">Loading...</div>
+        <div class="category-pill" id="front-cat">Greetings</div>
+      </div>
+      <div class="face back">
+        <div class="face-label badge-mandarin" id="back-badge">Mandarin</div>
+        <div class="native-text" id="back-phrase"></div>
+        <div class="phonetic-label">Pronunciation</div>
+        <div class="phonetic-text" id="back-phonetic"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint" id="hint">Tap the card to reveal the phrase and pronunciation</div>
+
+  <div class="nav">
+    <button class="nav-btn" onclick="prevCard()">&#8592; Prev</button>
+    <button class="shuffle-btn" onclick="shuffleDeck()">&#8635; Shuffle</button>
+    <button class="nav-btn primary" onclick="nextCard()">Next &#8594;</button>
+  </div>
+
+  <div class="dots" id="dots"></div>
+</div>
+
+<script>
+const CARDS = [
+  // MANDARIN — Greetings
+  { lang:"mandarin", cat:"Greetings", english:"Hello, what is your name?", phrase:"你好，你叫什么名字？", phonetic:"Nǐ hǎo, nǐ jiào shénme míngzì?" },
+  { lang:"mandarin", cat:"Greetings", english:"Nice to meet you.", phrase:"很高兴认识你。", phonetic:"Hěn gāoxìng rènshi nǐ." },
+  { lang:"mandarin", cat:"Greetings", english:"How are you today?", phrase:"你今天怎么样？", phonetic:"Nǐ jīntiān zěnmeyàng?" },
+  { lang:"mandarin", cat:"Greetings", english:"I'm from Australia.", phrase:"我来自澳大利亚。", phonetic:"Wǒ lái zì Àodàlìyà." },
+  { lang:"mandarin", cat:"Greetings", english:"See you later!", phrase:"回头见！", phonetic:"Huítóu jiàn!" },
+  // MANDARIN — Food & Drink
+  { lang:"mandarin", cat:"Food & Drink", english:"I'd like a coffee, please.", phrase:"我想要一杯咖啡，谢谢。", phonetic:"Wǒ xiǎng yào yī bēi kāfēi, xièxiè." },
+  { lang:"mandarin", cat:"Food & Drink", english:"The menu, please.", phrase:"请给我菜单。", phonetic:"Qǐng gěi wǒ càidān." },
+  { lang:"mandarin", cat:"Food & Drink", english:"I'm vegetarian.", phrase:"我是素食者。", phonetic:"Wǒ shì sùshí zhě." },
+  { lang:"mandarin", cat:"Food & Drink", english:"That was delicious!", phrase:"太好吃了！", phonetic:"Tài hǎochī le!" },
+  { lang:"mandarin", cat:"Food & Drink", english:"Can I have the bill, please?", phrase:"请买单。", phonetic:"Qǐng mǎidān." },
+  // MANDARIN — Getting Around
+  { lang:"mandarin", cat:"Getting Around", english:"Is there a restaurant nearby?", phrase:"请问这附近有餐厅吗？", phonetic:"Qǐngwèn zhè fùjìn yǒu cāntīng ma?" },
+  { lang:"mandarin", cat:"Getting Around", english:"How much does this cost?", phrase:"这个多少钱？", phonetic:"Zhège duōshao qián?" },
+  { lang:"mandarin", cat:"Getting Around", english:"Where is the bathroom?", phrase:"洗手间在哪里？", phonetic:"Xǐshǒujiān zài nǎlǐ?" },
+  { lang:"mandarin", cat:"Getting Around", english:"Please take me to this address.", phrase:"请带我去这个地址。", phonetic:"Qǐng dài wǒ qù zhège dìzhǐ." },
+  { lang:"mandarin", cat:"Getting Around", english:"I'm lost. Can you help me?", phrase:"我迷路了，你能帮我吗？", phonetic:"Wǒ mílù le, nǐ néng bāng wǒ ma?" },
+  // MANDARIN — Useful Phrases
+  { lang:"mandarin", cat:"Useful Phrases", english:"I don't understand, could you say that again?", phrase:"我不太明白，能再说一遍吗？", phonetic:"Wǒ bù tài míngbai, néng zài shuō yī biàn ma?" },
+  { lang:"mandarin", cat:"Useful Phrases", english:"Please speak more slowly.", phrase:"请说慢一点。", phonetic:"Qǐng shuō màn yīdiǎn." },
+  { lang:"mandarin", cat:"Useful Phrases", english:"Do you speak English?", phrase:"你会说英语吗？", phonetic:"Nǐ huì shuō Yīngyǔ ma?" },
+  { lang:"mandarin", cat:"Useful Phrases", english:"I can speak a little Mandarin.", phrase:"我会说一点普通话。", phonetic:"Wǒ huì shuō yīdiǎn pǔtōnghuà." },
+  { lang:"mandarin", cat:"Useful Phrases", english:"No problem at all.", phrase:"没问题。", phonetic:"Méi wèntí." },
+
+  // AFRIKAANS — Greetings
+  { lang:"afrikaans", cat:"Greetings", english:"How are you doing?", phrase:"Hoe gaan dit met jou?", phonetic:"Hoo khaan dit met yoh?" },
+  { lang:"afrikaans", cat:"Greetings", english:"What is your name?", phrase:"Wat is jou naam?", phonetic:"Vat is yoh naam?" },
+  { lang:"afrikaans", cat:"Greetings", english:"It's great to meet you.", phrase:"Dit is lekker om jou te ontmoet.", phonetic:"Dit is lekker om yoh tuh ont-moot." },
+  { lang:"afrikaans", cat:"Greetings", english:"Good morning!", phrase:"Goeie môre!", phonetic:"Khoo-yuh maw-ruh!" },
+  { lang:"afrikaans", cat:"Greetings", english:"See you tomorrow.", phrase:"Tot môre.", phonetic:"Tot maw-ruh." },
+  // AFRIKAANS — Food & Drink
+  { lang:"afrikaans", cat:"Food & Drink", english:"I'm hungry. Where can we eat?", phrase:"Ek is honger. Waar kan ons eet?", phonetic:"Ek is hong-ur. Vaar kan ons eet?" },
+  { lang:"afrikaans", cat:"Food & Drink", english:"How much does it cost?", phrase:"Hoeveel kos dit?", phonetic:"Hoo-feel koss dit?" },
+  { lang:"afrikaans", cat:"Food & Drink", english:"Do you have a table for two?", phrase:"Het julle 'n tafel vir twee?", phonetic:"Het yul-luh n taa-ful fir tvee?" },
+  { lang:"afrikaans", cat:"Food & Drink", english:"The food is delicious.", phrase:"Die kos is heerlik.", phonetic:"Dee koss is heer-luk." },
+  { lang:"afrikaans", cat:"Food & Drink", english:"Can I have the bill, please?", phrase:"Kan ek die rekening kry, asseblief?", phonetic:"Kan ek dee reh-ken-ing kray, assuh-bleef?" },
+  // AFRIKAANS — Getting Around
+  { lang:"afrikaans", cat:"Getting Around", english:"Where is the nearest supermarket?", phrase:"Waar is die naaste supermark?", phonetic:"Vaar is dee naas-tuh soo-per-mark?" },
+  { lang:"afrikaans", cat:"Getting Around", english:"How do I get to the train station?", phrase:"Hoe kom ek by die treinstasie?", phonetic:"Hoo kom ek bay dee trayn-staa-see?" },
+  { lang:"afrikaans", cat:"Getting Around", english:"Turn left at the traffic light.", phrase:"Draai links by die verkeerslig.", phonetic:"Draay links bay dee fur-keers-lukh." },
+  { lang:"afrikaans", cat:"Getting Around", english:"Is it far from here?", phrase:"Is dit ver van hier?", phonetic:"Is dit fur fan heer?" },
+  { lang:"afrikaans", cat:"Getting Around", english:"I need a taxi.", phrase:"Ek het 'n taxi nodig.", phonetic:"Ek het n tuk-see noo-dukh." },
+  // AFRIKAANS — Useful Phrases
+  { lang:"afrikaans", cat:"Useful Phrases", english:"Can you help me, please?", phrase:"Kan jy my help, asseblief?", phonetic:"Kan yay may help, assuh-bleef?" },
+  { lang:"afrikaans", cat:"Useful Phrases", english:"I don't understand, please speak slower.", phrase:"Ek verstaan nie, praat stadiger asseblief.", phonetic:"Ek fuh-staan nee, praat staad-ee-khur assuh-bleef." },
+  { lang:"afrikaans", cat:"Useful Phrases", english:"Do you speak English?", phrase:"Praat jy Engels?", phonetic:"Praat yay Eng-uls?" },
+  { lang:"afrikaans", cat:"Useful Phrases", english:"No problem at all.", phrase:"Geen probleem nie.", phonetic:"Kheen proh-blame nee." },
+  { lang:"afrikaans", cat:"Useful Phrases", english:"I'm sorry, my Afrikaans isn't great.", phrase:"Jammer, my Afrikaans is nie so goed nie.", phonetic:"Yam-mer, may Af-ri-kaans is nee so khoot nee." },
+
+  // JAPANESE — Greetings
+  { lang:"japanese", cat:"Greetings", english:"Nice to meet you, pleased to make your acquaintance.", phrase:"はじめまして、よろしくお願いします。", phonetic:"Hajimemashite, yoroshiku onegaishimasu." },
+  { lang:"japanese", cat:"Greetings", english:"Good morning!", phrase:"おはようございます。", phonetic:"Ohayō gozaimasu." },
+  { lang:"japanese", cat:"Greetings", english:"Good evening!", phrase:"こんばんは。", phonetic:"Konbanwa." },
+  { lang:"japanese", cat:"Greetings", english:"See you later.", phrase:"また後で。", phonetic:"Mata ato de." },
+  { lang:"japanese", cat:"Greetings", english:"Take care!", phrase:"お気をつけて！", phonetic:"Oki o tsukete!" },
+  // JAPANESE — Food & Drink
+  { lang:"japanese", cat:"Food & Drink", english:"What do you recommend?", phrase:"おすすめは何ですか？", phonetic:"Osusume wa nan desu ka?" },
+  { lang:"japanese", cat:"Food & Drink", english:"Excuse me, how much is this?", phrase:"すみません、これはいくらですか？", phonetic:"Sumimasen, kore wa ikura desu ka?" },
+  { lang:"japanese", cat:"Food & Drink", english:"Can I have the bill, please?", phrase:"お会計をお願いします。", phonetic:"Okaikei o onegaishimasu." },
+  { lang:"japanese", cat:"Food & Drink", english:"This is really delicious!", phrase:"これはとても美味しいです！", phonetic:"Kore wa totemo oishii desu!" },
+  { lang:"japanese", cat:"Food & Drink", english:"I have a food allergy.", phrase:"食物アレルギーがあります。", phonetic:"Shokubutsu arerugī ga arimasu." },
+  // JAPANESE — Getting Around
+  { lang:"japanese", cat:"Getting Around", english:"Where are you going today?", phrase:"今日はどこに行きますか？", phonetic:"Kyō wa doko ni ikimasu ka?" },
+  { lang:"japanese", cat:"Getting Around", english:"Where is the bathroom?", phrase:"トイレはどこですか？", phonetic:"Toire wa doko desu ka?" },
+  { lang:"japanese", cat:"Getting Around", english:"How do I get to the station?", phrase:"駅はどうやって行きますか？", phonetic:"Eki wa dō yatte ikimasu ka?" },
+  { lang:"japanese", cat:"Getting Around", english:"Is this the right train for Tokyo?", phrase:"これは東京行きの電車ですか？", phonetic:"Kore wa Tōkyō-yuki no densha desu ka?" },
+  { lang:"japanese", cat:"Getting Around", english:"Please take me to this address.", phrase:"この住所まで連れて行ってください。", phonetic:"Kono jūsho made tsurete itte kudasai." },
+  // JAPANESE — Useful Phrases
+  { lang:"japanese", cat:"Useful Phrases", english:"Could you say that one more time?", phrase:"もう一度言ってもらえますか？", phonetic:"Mō ichido itte moraemasu ka?" },
+  { lang:"japanese", cat:"Useful Phrases", english:"I can speak a little Japanese.", phrase:"少し日本語が話せます。", phonetic:"Sukoshi nihongo ga hanasemasu." },
+  { lang:"japanese", cat:"Useful Phrases", english:"Please speak slowly.", phrase:"ゆっくり話してください。", phonetic:"Yukkuri hanashite kudasai." },
+  { lang:"japanese", cat:"Useful Phrases", english:"Do you speak English?", phrase:"英語を話せますか？", phonetic:"Eigo o hanasemasu ka?" },
+  { lang:"japanese", cat:"Useful Phrases", english:"Thank you very much.", phrase:"どうもありがとうございます。", phonetic:"Dōmo arigatō gozaimasu." },
+];
+
+let filtered = [...CARDS];
+let current = 0;
+let isFlipped = false;
+let activeLang = 'all';
+
+function filterLang(lang) {
+  activeLang = lang;
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.querySelector('[data-lang="' + lang + '"]').classList.add('active');
+  filtered = lang === 'all' ? [...CARDS] : CARDS.filter(c => c.lang === lang);
+  current = 0; isFlipped = false;
+  document.getElementById('flashcard').classList.remove('flipped');
+  buildDots();
+  showCard();
+}
+
+function buildDots() {
+  const max = Math.min(filtered.length, 20);
+  const dotsEl = document.getElementById('dots');
+  dotsEl.innerHTML = '';
+  for (let i = 0; i < max; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot dot-' + activeLang + (i === current % max ? ' active' : '');
+    d.onclick = (function(idx){ return function(){ current = idx; isFlipped = false; document.getElementById('flashcard').classList.remove('flipped'); showCard(); }; })(i);
+    dotsEl.appendChild(d);
+  }
+}
+
+function updateDots() {
+  const max = Math.min(filtered.length, 20);
+  document.querySelectorAll('.dot').forEach((d, i) => {
+    d.className = 'dot dot-' + activeLang + (i === current % max ? ' active' : '');
+  });
+}
+
+function showCard() {
+  const c = filtered[current];
+  const pct = Math.round(((current + 1) / filtered.length) * 100);
+  document.getElementById('prog-left').textContent = (current + 1) + ' of ' + filtered.length;
+  document.getElementById('prog-right').textContent = pct + '%';
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-fill').className = 'progress-fill fill-' + activeLang;
+
+  const badgeClass = 'face-label badge-' + c.lang;
+  document.getElementById('front-badge').className = badgeClass;
+  document.getElementById('front-badge').textContent = { mandarin:'Mandarin', afrikaans:'Afrikaans', japanese:'Japanese' }[c.lang];
+  document.getElementById('front-english').textContent = c.english;
+  document.getElementById('front-cat').textContent = c.cat;
+
+  document.getElementById('back-badge').className = badgeClass;
+  document.getElementById('back-badge').textContent = { mandarin:'Mandarin', afrikaans:'Afrikaans', japanese:'Japanese' }[c.lang];
+  document.getElementById('back-phrase').textContent = c.phrase;
+  document.getElementById('back-phonetic').textContent = c.phonetic;
+
+  document.getElementById('hint').textContent = isFlipped ? 'Tap to see the English sentence' : 'Tap the card to reveal the phrase + pronunciation';
+  updateDots();
+}
+
+function flipCard() {
+  isFlipped = !isFlipped;
+  document.getElementById('flashcard').classList.toggle('flipped');
+  document.getElementById('hint').textContent = isFlipped ? 'Tap to see the English sentence' : 'Tap the card to reveal the phrase + pronunciation';
+}
+
+function nextCard() {
+  current = (current + 1) % filtered.length;
+  isFlipped = false;
+  document.getElementById('flashcard').classList.remove('flipped');
+  showCard();
+}
+
+function prevCard() {
+  current = (current - 1 + filtered.length) % filtered.length;
+  isFlipped = false;
+  document.getElementById('flashcard').classList.remove('flipped');
+  showCard();
+}
+
+function shuffleDeck() {
+  for (let i = filtered.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
+  }
+  current = 0; isFlipped = false;
+  document.getElementById('flashcard').classList.remove('flipped');
+  buildDots();
+  showCard();
+}
+
+// Keyboard support
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') nextCard();
+  else if (e.key === 'ArrowLeft') prevCard();
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flipCard(); }
+});
+
+buildDots();
+showCard();
+</script>
+</body>
+</html>
